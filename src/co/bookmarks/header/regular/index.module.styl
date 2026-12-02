@@ -1,3 +1,54 @@
+.header {
+    width: 100%
+    max-width: 100%
+    min-width: 0
+    box-sizing: border-box
+    flex-wrap: wrap
+    gap: var(--padding-mini)
+}
+
+.header > * {
+    margin-right: 0 !important
+}
+
+.collectionTitle {
+    flex: 1 1 10rem
+    min-width: 0
+    overflow: hidden
+}
+
+.collectionTitle > span {
+    display: flex !important
+    align-items: center
+    flex-wrap: nowrap !important
+    min-width: 0
+    max-width: 100%
+    overflow: hidden
+}
+
+.collectionTitle > span > span:first-child {
+    min-width: 0
+    overflow: hidden
+    text-overflow: ellipsis
+    white-space: nowrap
+}
+
+.collectionTitle > span > span:last-child {
+    flex: 0 0 auto
+    white-space: nowrap
+}
+
+.actions {
+    display: flex
+    align-items: center
+    justify-content: flex-end
+    flex: 0 1 auto
+    flex-wrap: wrap
+    gap: var(--padding-mini)
+    min-width: 0
+    max-width: 100%
+}
+
 .header:hover .rename, .rename:focus-visible,
 .header:hover .open, .open:focus-visible {
     opacity: 1

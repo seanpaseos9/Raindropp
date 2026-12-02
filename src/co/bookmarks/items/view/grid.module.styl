@@ -1,8 +1,12 @@
 .grid {
     --lazy-item-height: 300px
+    min-width: 0
+    box-sizing: border-box
 
     main {
         display: grid;
+        min-width: 0
+        box-sizing: border-box
         grid-template-columns: unquote('repeat(auto-fill, minmax(min(calc(50% - var(--padding-medium) * 2), var(--grid-item-width)), 1fr))')
         grid-template-rows: 1fr;
         grid-gap: var(--padding-medium)

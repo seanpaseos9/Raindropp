@@ -4,7 +4,7 @@ import { connect } from 'react-redux'
 import { makeCollection } from '~data/selectors/collections'
 import { makeStatus } from '~data/selectors/bookmarks'
 
-import Header, { Title as TitleWrap, Space } from '~co/common/header'
+import Header, { Title as TitleWrap } from '~co/common/header'
 import Icon from './icon'
 import Title from './title'
 import Open from './open'
@@ -31,24 +31,21 @@ class BookmarksHeader extends React.Component {
                 data-is-header>
                 <Icon {...this.props} />
 
-                <TitleWrap>
+                <TitleWrap className={s.collectionTitle}>
                     <Title {...this.props} />
                 </TitleWrap>
 
-                <Open 
-                    className={s.open}
-                    {...this.props} />
-
-                <Space />
-                
-                <ReadFilter {...this.props} />
-                <RatingFilter {...this.props} />
-                <Sort {...this.props} />
-                <View {...this.props} />
-                {status.main == 'loaded' ? (<>
-                    <Export {...this.props} />
-                </>) : null}
-                <More {...this.props} />
+                <div className={s.actions}>
+                    <Open
+                        className={s.open}
+                        {...this.props} />
+                    <ReadFilter {...this.props} />
+                    <RatingFilter {...this.props} />
+                    <Sort {...this.props} />
+                    <View {...this.props} />
+                    {status.main == 'loaded' ? <Export {...this.props} /> : null}
+                    <More {...this.props} />
+                </div>
             </Header>
         )
     }
