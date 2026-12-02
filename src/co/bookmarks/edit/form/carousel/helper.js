@@ -627,6 +627,7 @@ export function handleImageLoadError(e, item = {}, onFailed) {
     const currentSrc = img.src || ''
     const fallback = item.fallbackUrl || ''
     const original = item.originalUrl || item.url || currentSrc
+    if (currentSrc.includes('wsrv.nl')) img.dataset.triedWsrv = 'true'
 
     // 1. Try fallbackUrl if available and not yet tried
     if (fallback && currentSrc !== fallback && !img.dataset.triedFallback) {

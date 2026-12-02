@@ -35,6 +35,16 @@ export default function NoteImageCarousel({ images = [], onAddImage, onUpdateCap
     const count = images.length
     const carouselImages = images.map(item => {
         const originalUrl = item.originalUrl || item.url
+        const isMyReadingMangaImage = /^https?:\/\/(?:[^/]+\.)?myreadingmanga\.info\//i.test(originalUrl || '')
+        if (isMyReadingMangaImage) {
+            return {
+                ...item,
+                // Route every year/path on the manga image CDN through the
+                // image edge first; keep the original URL as a fallback.
+                url: `https://wsrv.nl/?url=${encodeURIComponent(originalUrl)}&w=2400&output=webp`,
+                fallbackUrl: originalUrl
+            }
+        }
         const isDirectExternalImage = item.url === originalUrl &&
             /^https?:\/\//i.test(originalUrl || '') &&
             !/(?:images\.weserv\.nl|rdl\.ink|drive\.google\.com|googleusercontent\.com|raindrop\.io|up\.raindrop\.io)/i.test(originalUrl)

@@ -41,7 +41,7 @@ export default function BookmarkEditForm(props) {
             className={s.form}
             data-status={props.status}
             onSubmit={onSubmitForm}>
-            <Layout type='grid'>
+            <Layout type='grid' className={s.fields}>
                 <Cover {...props} />
                 <Title  {...props} />
                 <Note {...props} />

@@ -86,6 +86,7 @@ export default class BookmarkItemCover extends React.PureComponent {
         const { cover } = this.props
         const img = e.target
         if (!img) return
+        if ((img.currentSrc || img.src || '').includes('wsrv.nl')) img.dataset.triedWsrv = 'true'
 
         // A <picture><source> can keep selecting a failed optimized URL even
         // after img.src changes. Clear it before trying the original/proxies.
@@ -177,9 +178,12 @@ export default class BookmarkItemCover extends React.PureComponent {
                     const match = cover.match(/https?:\/\/[^\s<>"]+/i)
                     if (match) cleanCover = match[0]
                     const transformed = transformImageUrl(cleanCover, true)
+                    const isMyReadingMangaImage = /^https?:\/\/(?:[^/]+\.)?myreadingmanga\.info\//i.test(cleanCover)
                     // Keep the public upload URL as the render source so rdl.ink can make a
                     // small cover thumbnail. The private API file endpoint is not public.
-                    const finalCover = transformed?.source === 'Raindrop'
+                    const finalCover = isMyReadingMangaImage
+                        ? `https://wsrv.nl/?url=${encodeURIComponent(cleanCover)}&w=1200&output=webp`
+                        : transformed?.source === 'Raindrop'
                         ? (transformed.fallbackUrl || transformed.url)
                         : (transformed ? transformed.url : cleanCover)
                     // For data: URLs or CDN/social URLs, skip the rdl.ink proxy to avoid double-proxying
@@ -187,6 +191,7 @@ export default class BookmarkItemCover extends React.PureComponent {
                         finalCover.startsWith('data:') ||
                         /encrypted-tbn\d*\.gstatic\.com/i.test(finalCover) ||
                         finalCover.includes('images.weserv.nl') ||
+                        finalCover.includes('wsrv.nl') ||
                         finalCover.includes('drive.google.com/thumbnail') ||
                         finalCover.includes('drive.usercontent.google.com') ||
                         finalCover.includes('googleusercontent.com') ||
@@ -230,6 +235,7 @@ export default class BookmarkItemCover extends React.PureComponent {
             uri.startsWith('data:') ||
             /encrypted-tbn\d*\.gstatic\.com/i.test(uri) ||
             uri.includes('images.weserv.nl') ||
+            uri.includes('wsrv.nl') ||
             uri.includes('drive.google.com/thumbnail') ||
             uri.includes('drive.usercontent.google.com') ||
             uri.includes('googleusercontent.com') ||

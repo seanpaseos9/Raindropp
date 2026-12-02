@@ -15,6 +15,7 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
     const [cropAspect, setCropAspect] = useState(1)
     const [cropZoom, setCropZoom] = useState(1)
     const [cropOffset, setCropOffset] = useState({ x: 0, y: 0 })
+    const [cropImageSize, setCropImageSize] = useState(null)
     const [cropError, setCropError] = useState('')
     const [savedCrop, setSavedCrop] = useState(null)
 
@@ -29,12 +30,17 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
     const current = images[index] || {}
     const cropFrameWidth = typeof window === 'undefined'
         ? 640
-        : Math.min(window.innerWidth * 0.88, window.innerHeight * 0.68 * cropAspect, 960)
+        : Math.min(window.innerWidth * 0.88, window.innerHeight * 0.58 * cropAspect, 960)
+    const cropFrameHeight = cropFrameWidth / cropAspect
+    const cropImageScale = cropImageSize
+        ? Math.max(cropFrameWidth / cropImageSize.width, cropFrameHeight / cropImageSize.height)
+        : 1
 
     useEffect(() => {
         setIsCropping(false)
         setCropZoom(1)
         setCropOffset({ x: 0, y: 0 })
+        setCropImageSize(null)
         setCropError('')
     }, [index])
 
@@ -440,7 +446,17 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
                                 className={s.cropImage}
                                 ref={imageRef}
                                 referrerPolicy='no-referrer'
-                                style={{ transform: `translate3d(${cropOffset.x}px, ${cropOffset.y}px, 0) scale(${cropZoom})` }}
+                                style={cropImageSize ? {
+                                    width: cropImageSize.width * cropImageScale,
+                                    height: cropImageSize.height * cropImageScale,
+                                    transform: `translate3d(calc(-50% + ${cropOffset.x}px), calc(-50% + ${cropOffset.y}px), 0) scale(${cropZoom})`
+                                } : {
+                                    transform: `translate3d(-50%, -50%, 0) scale(${cropZoom})`
+                                }}
+                                onLoad={e => {
+                                    const { naturalWidth, naturalHeight } = e.currentTarget
+                                    if (naturalWidth && naturalHeight) setCropImageSize({ width: naturalWidth, height: naturalHeight })
+                                }}
                                 onError={(e) => handleImageLoadError(e, current)}
                             />
                             <div className={s.cropGuides} aria-hidden='true'><span /><span /></div>

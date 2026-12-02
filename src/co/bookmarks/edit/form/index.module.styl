@@ -8,6 +8,7 @@
 
 .form {
 	flex: 1
+    min-width: 0
 	position: relative
 
 	&[data-status='loading'],
@@ -15,4 +16,32 @@
 		pointer-events: none
 		user-select: none
 	}
+}
+
+.fields {
+    width: 100%
+    max-width: 100%
+    min-width: 0
+    box-sizing: border-box
+    grid-template-columns: minmax(min-content, auto) minmax(0, 1fr)
+    column-gap: var(--padding-medium)
+    row-gap: var(--padding-medium)
+    align-items: start
+
+    > * {
+        min-width: 0
+        box-sizing: border-box
+    }
+}
+
+@media screen and (max-width: 560px) {
+    .fields {
+        grid-template-columns: minmax(0, 1fr)
+        row-gap: var(--padding-small)
+
+        > [data-is-label] {
+            justify-self: start
+            text-align: left
+        }
+    }
 }
