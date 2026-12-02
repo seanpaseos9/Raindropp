@@ -36,6 +36,11 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
     const makeCropRect = (aspect, imageSize) => {
         if (!imageSize?.width || !imageSize?.height) return null
         const imageAspect = imageSize.width / imageSize.height
+        if (aspect === null) {
+            const width = Math.min(0.86, 0.86 / imageAspect)
+            const height = width * imageAspect
+            return { x: (1 - width) / 2, y: 0.04, width, height }
+        }
         const width = Math.min(0.86, 0.86 * aspect / imageAspect)
         const height = width * imageAspect / aspect
         return { x: (1 - width) / 2, y: 0.04, width, height }
@@ -83,6 +88,21 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
         const imageAspect = cropImageSize.width / cropImageSize.height
         const east = start.mode.includes('e')
         const south = start.mode.includes('s')
+
+        if (cropAspect === null) {
+            const maxWidth = east ? 1 - rect.x : rect.x + rect.width
+            const maxHeight = south ? 1 - rect.y : rect.y + rect.height
+            const width = Math.max(Math.min(0.04, maxWidth), Math.min(maxWidth, rect.width + (east ? dx : -dx)))
+            const height = Math.max(Math.min(0.04, maxHeight), Math.min(maxHeight, rect.height + (south ? dy : -dy)))
+            setCropRect({
+                x: east ? rect.x : rect.x + rect.width - width,
+                y: south ? rect.y : rect.y + rect.height - height,
+                width,
+                height
+            })
+            return
+        }
+
         const horizontal = (east ? 1 : -1) * dx
         const vertical = (south ? 1 : -1) * dy * cropAspect / imageAspect
         const maxWidth = Math.min(
@@ -532,8 +552,8 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
                     <>
                         <div className={s.cropOptions}>
                             <span className={s.cropHint}>Drag the crop area to move it; pull a corner to resize.</span>
-                            {[['Square', 1], ['4:3', 4 / 3], ['16:9', 16 / 9], ['Original', cropImageSize ? cropImageSize.width / cropImageSize.height : 1]].map(([label, ratio]) => (
-                                <button key={label} type='button' className={`${s.toolButton} ${Math.abs(cropAspect - ratio) < 0.01 ? s.cropOptionActive : ''}`} onClick={() => { setCropAspect(ratio); setCropRect(makeCropRect(ratio, cropImageSize)) }}>{label}</button>
+                            {[['Square', 1], ['4:3', 4 / 3], ['16:9', 16 / 9], ['Freeform', null], ['Original', cropImageSize ? cropImageSize.width / cropImageSize.height : 1]].map(([label, ratio]) => (
+                                <button key={label} type='button' className={`${s.toolButton} ${(ratio === null ? cropAspect === null : cropAspect !== null && Math.abs(cropAspect - ratio) < 0.01) ? s.cropOptionActive : ''}`} onClick={() => { setCropAspect(ratio); setCropRect(makeCropRect(ratio, cropImageSize)) }}>{label}</button>
                             ))}
                         </div>
                         {cropError && <span className={s.cropError}>{cropError}</span>}
