@@ -7,15 +7,22 @@ import Cover from '~co/bookmarks/item/cover'
 import Icon from '~co/common/icon'
 import ImagePicker from '~co/picker/image'
 import { transformImageUrl } from './carousel/helper'
+import { extractCollageSourceUrls, splitCollageSources } from './collageSources'
 
 export default class BookmarkEditFormCover extends React.Component {
     state = {
-        modal: false
+        modal: false,
+        coverRefreshKey: 0
     }
 
     onModalOpen = (e)=>{
         e.preventDefault()
         this.setState({ modal: true })
+    }
+
+    onCoverUpload = async(file)=>{
+        await this.props.onUploadCover(file)
+        this.setState({ coverRefreshKey: Date.now() })
     }
 
     handlers = {
@@ -28,7 +35,7 @@ export default class BookmarkEditFormCover extends React.Component {
             if (match) cleanLink = match[0]
 
             const transformed = transformImageUrl(cleanLink, true)
-            const finalLink = transformed ? transformed.url : cleanLink
+            const finalLink = transformed ? (transformed.originalUrl || transformed.url) : cleanLink
 
             let media = [...(this.props.item.media || [])]
 
@@ -40,7 +47,9 @@ export default class BookmarkEditFormCover extends React.Component {
                 media
             })
 
-            this.props.onSave()
+            // Keep the picker open until the cover has been committed. Older bookmarks
+            // can otherwise close the picker before their updated cover reaches the API.
+            await this.props.onSave()
         },
 
         onScreenshot: async()=>{
@@ -53,13 +62,32 @@ export default class BookmarkEditFormCover extends React.Component {
         },
 
         onFile: async(file)=>{
-            return this.props.onUploadCover(file)
+            return this.onCoverUpload(file)
+        },
+
+        onCollage: async(file)=>{
+            return this.onCoverUpload(file)
+        },
+
+        onDelete: async(link)=>{
+            const item = this.props.item || {}
+            const media = (item.media || []).filter(image => image.link !== link)
+            const currentCover = transformImageUrl(item.cover || '', true)
+            const deletedCover = transformImageUrl(link, true)
+            const currentSource = currentCover?.originalUrl || currentCover?.url || item.cover
+            const deletedSource = deletedCover?.originalUrl || deletedCover?.url || link
+            const sameCover = currentSource === deletedSource
+            this.props.onChange({ media, ...(sameCover ? { cover: '' } : {}) })
+            await this.props.onSave()
         }
     }
 
     render() {
-        const { item: { cover, link, media } } = this.props
-
+        const { item = {} } = this.props
+        const { cover, link, media, lastUpdate } = item
+        const { coverRefreshKey } = this.state
+        const { collageNote } = splitCollageSources(item.note || '')
+        const collageSources = extractCollageSourceUrls(collageNote).map(link => ({ link }))
         return (
             <div className={styles.wrap}>
                 <a 
@@ -70,6 +98,7 @@ export default class BookmarkEditFormCover extends React.Component {
                     <Cover 
                         cover={cover}
                         link={link}
+                        refreshKey={coverRefreshKey || lastUpdate}
                         view='list' />
 
                     <span className={styles.more}>
@@ -80,6 +109,7 @@ export default class BookmarkEditFormCover extends React.Component {
                 {this.state.modal && (
                     <ImagePicker
                         items={media}
+                        collageSources={collageSources}
                         selected={cover}
                         {...this.handlers} />
                 )}

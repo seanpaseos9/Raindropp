@@ -30,3 +30,5 @@ DerivedData
 *.xcuserstate
 project.xcworkspace
 .env
+.vercel
+.env*

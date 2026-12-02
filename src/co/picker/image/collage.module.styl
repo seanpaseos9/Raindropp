@@ -1,0 +1,527 @@
+.editor {
+    width: 100%
+    height: 100%
+    max-width: none
+    max-height: none
+    min-width: 0
+    min-height: 0
+    display: flex
+    flex-direction: column
+    overflow: hidden
+    color: var(--primary-text-color)
+    background: var(--background-color)
+}
+
+.toolbar {
+    position: relative
+    z-index: 2
+    display: flex
+    align-items: center
+    gap: 12px
+    padding: 12px
+    background: var(--background-color)
+    border-bottom: 1px solid var(--shadow-color)
+
+    strong {
+        flex: 1
+        text-align: center
+    }
+
+    button {
+        border: 0
+        border-radius: 8px
+        padding: 9px 12px
+        color: var(--primary-text-color)
+        background: rgba(120, 120, 120, .14)
+        cursor: pointer
+        min-height: 44px
+    }
+
+    .saveButton {
+        color: #fff
+        background: var(--accent-color)
+        font-weight: 600
+    }
+}
+
+.editorBody {
+    display: grid
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 330px)
+    flex: 1 1 auto
+    min-width: 0
+    min-height: 0
+    overflow: hidden
+}
+
+.canvasColumn {
+    display: flex
+    min-width: 0
+    min-height: 0
+    overflow: hidden
+}
+
+.previewArea {
+    display: flex
+    flex: 1 1 auto
+    flex-direction: column
+    align-items: center
+    min-width: 0
+    min-height: 0
+    padding: 12px
+    overflow: hidden
+    background: var(--background-secondary, #f3f3f3)
+}
+
+.templatePanel {
+    flex: 0 0 auto
+    padding: 12px 10px
+    border-bottom: 1px solid var(--shadow-color)
+    background: var(--background-color)
+
+    > strong {
+        display: block
+        margin: 0 0 10px 2px
+        font-size: 13px
+    }
+}
+
+.templateList {
+    display: grid
+    grid-template-columns: repeat(3, minmax(0, 1fr))
+    gap: 8px
+    max-height: min(28vh, 220px)
+    overflow-y: auto
+    overscroll-behavior: contain
+}
+
+.templateButton {
+    min-width: 0
+    padding: 5px
+    border: 1px solid var(--shadow-color)
+    border-radius: 8px
+    color: var(--primary-text-color)
+    background: var(--background-color)
+    cursor: pointer
+    text-align: left
+    min-height: 88px
+    touch-action: manipulation
+
+    > span:last-child {
+        display: block
+        overflow: hidden
+        margin-top: 4px
+        min-height: 26px
+        font-size: 11px
+        line-height: 1.2
+        white-space: normal
+    }
+}
+
+.templateActive {
+    border-color: var(--accent-color)
+    box-shadow: 0 0 0 1px var(--accent-color) inset
+}
+
+.templateDiagram {
+    position: relative
+    display: block
+    width: 100%
+    aspect-ratio: 4 / 3
+    overflow: hidden
+    border-radius: 4px
+    background: #e7e8eb
+
+    img {
+        position: absolute
+        display: block
+        box-sizing: border-box
+        border: 1px solid #fff
+        object-fit: cover
+    }
+}
+
+.previewHeading {
+    display: flex
+    align-items: center
+    justify-content: space-between
+    gap: 10px
+    flex: 0 0 auto
+    width: min(100%, 820px)
+    margin-bottom: 8px
+    font-size: 12px
+
+    span {
+        color: var(--secondary-text-color)
+    }
+}
+
+.artboard {
+    display: grid
+    place-items: center
+    width: 100%
+    min-height: 0
+    flex: 1 1 auto
+    padding: 14px
+    box-sizing: border-box
+    background-color: #e3e5e9
+    background-image: linear-gradient(45deg, #d8dade 25%, transparent 25%), linear-gradient(-45deg, #d8dade 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d8dade 75%), linear-gradient(-45deg, transparent 75%, #d8dade 75%)
+    background-size: 18px 18px
+    background-position: 0 0, 0 9px, 9px -9px, -9px 0
+}
+
+.preview {
+    position: relative
+    width: min(100%, 820px)
+    flex: 0 0 auto
+    overflow: hidden
+    box-shadow: 0 5px 22px rgba(0, 0, 0, .2)
+    touch-action: none
+    user-select: none
+    background: #fff
+}
+
+.sidePanel {
+    display: flex
+    flex-direction: column
+    min-width: 0
+    min-height: 0
+    overflow-x: hidden
+    overflow-y: auto
+    border-left: 1px solid var(--shadow-color)
+    overscroll-behavior: contain
+}
+
+.photoRail {
+    display: flex
+    flex: 0 0 auto
+    gap: 8px
+    overflow-x: auto
+    padding: 8px 10px
+    border-bottom: 1px solid var(--shadow-color)
+
+    > div {
+        position: relative
+        flex: 0 0 84px
+        height: 72px
+        border-radius: 8px
+        overflow: hidden
+        border: 2px solid transparent
+    }
+}
+
+.activePhoto {
+    border-color: var(--accent-color) !important
+}
+
+.photoThumb {
+    display: block
+    width: 100%
+    height: 100%
+    padding: 0
+    border: 0
+    background: #888
+
+    img {
+        display: block
+        width: 100%
+        height: 100%
+        object-fit: cover
+    }
+}
+
+.removePhoto {
+    position: absolute
+    top: 3px
+    right: 3px
+    width: 44px
+    height: 44px
+    border: 0
+    border-radius: 50%
+    color: #fff
+    background: rgba(0, 0, 0, .72)
+    font-size: 16px
+    line-height: 1
+}
+
+.cell {
+    position: absolute
+    box-sizing: border-box
+    overflow: hidden
+    touch-action: none
+    cursor: grab
+
+    &:active {
+        cursor: grabbing
+    }
+
+    img {
+        position: absolute
+        inset: 0
+        width: 100%
+        height: 100%
+        object-fit: cover
+        pointer-events: none
+        user-select: none
+    }
+
+    .photoNumber {
+        position: absolute
+        right: 8px
+        bottom: 8px
+        display: grid
+        place-items: center
+        width: 25px
+        height: 25px
+        border-radius: 50%
+        color: #fff
+        background: rgba(0, 0, 0, .58)
+        font-size: 12px
+        pointer-events: none
+    }
+}
+
+.previewMissing {
+    position: absolute
+    inset: 0
+    display: grid
+    place-items: center
+    color: #fff
+    background: #777
+    font-size: 12px
+}
+
+.previewLoading {
+    position: absolute
+    inset: 0
+    display: grid
+    place-items: center
+    padding: 8px
+    color: var(--secondary-text-color)
+    background: #eceef1
+    font-size: 12px
+    text-align: center
+    pointer-events: none
+}
+
+.activeCell {
+    outline: 2px solid var(--accent-color)
+    outline-offset: -2px
+}
+
+.controls {
+    display: grid
+    flex: 0 0 auto
+    gap: 8px
+    padding: 12px
+}
+
+.controlRow {
+    display: flex
+    align-items: center
+    gap: 8px
+    flex-wrap: wrap
+
+    label {
+        min-width: 0
+        font-size: 13px
+        font-weight: 600
+    }
+
+    button {
+        border: 1px solid var(--shadow-color)
+        border-radius: 8px
+        padding: 7px 11px
+        color: var(--primary-text-color)
+        background: var(--background-color)
+        cursor: pointer
+        min-height: 44px
+
+        &:disabled {
+            opacity: .45
+            cursor: default
+        }
+    }
+
+    .selected {
+        border-color: var(--accent-color)
+        box-shadow: 0 0 0 1px var(--accent-color) inset
+    }
+}
+
+.colorButton {
+    width: 44px
+    height: 44px
+    padding: 0 !important
+}
+
+.selectedColor {
+    outline: 2px solid var(--accent-color)
+    outline-offset: 2px
+}
+
+.slider {
+    display: grid
+    grid-template-columns: minmax(0, 1fr) minmax(72px, .9fr)
+    align-items: center
+    gap: 8px
+    min-width: 0
+    font-size: 12px
+
+    input {
+        width: 100%
+        min-height: 44px
+        accent-color: var(--accent-color)
+    }
+}
+
+.zoomControl {
+    display: grid
+    grid-template-columns: minmax(0, 1fr) 40px minmax(64px, 1fr) 40px 42px
+    gap: 5px
+
+    label {
+        grid-column: 1 / -1
+    }
+
+    input {
+        width: 100%
+        min-width: 0
+        accent-color: var(--accent-color)
+    }
+
+    > span:last-child {
+        min-width: 42px
+        font-size: 12px
+    }
+}
+
+.positionControl button {
+    min-width: 54px
+}
+
+.adjustmentGroup {
+    display: grid
+    gap: 8px
+    padding: 8px
+    border: 1px solid var(--shadow-color)
+    border-radius: 10px
+    background: var(--background-secondary, #f6f6f6)
+}
+
+.hint, .error {
+    margin: 0
+    font-size: 12px
+    opacity: .75
+}
+
+.error {
+    color: #c62828
+    opacity: 1
+}
+
+@media (max-width: 760px) {
+    .editor {
+        width: 100%
+        height: 100%
+    }
+
+    .editorBody {
+        grid-template-columns: minmax(0, 1fr)
+        grid-template-rows: minmax(190px, 46dvh) minmax(0, 1fr)
+    }
+
+    .canvasColumn {
+        position: relative
+        z-index: 1
+        min-height: 0
+        border-bottom: 1px solid var(--shadow-color)
+    }
+
+    .toolbar {
+        display: grid
+        grid-template-columns: minmax(68px, auto) minmax(0, 1fr) minmax(96px, auto)
+        gap: 4px
+        padding: 10px
+        min-height: 60px
+
+        button {
+            padding: 6px
+            font-size: 12px
+        }
+
+        strong {
+            min-width: 0
+            overflow: hidden
+            text-overflow: ellipsis
+            white-space: nowrap
+            font-size: 13px
+        }
+    }
+
+    .previewArea {
+        padding: 8px
+    }
+
+    .previewHeading {
+        font-size: 11px
+    }
+
+    .artboard {
+        padding: 8px
+    }
+
+    .sidePanel {
+        border-left: 0
+        min-height: 0
+    }
+
+    .templatePanel {
+        padding: 10px
+    }
+
+    .templateList {
+        display: flex
+        max-height: none
+        overflow-x: auto
+        overflow-y: hidden
+        padding: 2px 1px 8px
+        scroll-snap-type: x mandatory
+    }
+
+    .templateButton {
+        flex: 0 0 96px
+        scroll-snap-align: start
+    }
+
+    .controlRow label {
+        min-width: 90px
+    }
+
+    .slider {
+        grid-template-columns: 112px 1fr
+    }
+
+    .controlRow {
+        gap: 6px
+
+        label {
+            flex: 1 1 100%
+        }
+    }
+
+    .zoomControl {
+        grid-template-columns: minmax(0, 1fr) 40px minmax(60px, 1fr) 40px 42px
+
+        label {
+            grid-column: 1 / -1
+        }
+    }
+
+    .positionControl button {
+        flex: 1 1 54px
+    }
+
+    .adjustmentGroup {
+        padding: 8px
+    }
+}

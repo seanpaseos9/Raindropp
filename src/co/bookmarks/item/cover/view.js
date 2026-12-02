@@ -47,6 +47,35 @@ export default class BookmarkItemCover extends React.PureComponent {
         loaded: this.props.indicator ? false : true
     }
 
+    objectUrls = new Set()
+    mounted = false
+
+    componentDidMount() {
+        this.mounted = true
+    }
+
+    componentDidUpdate(prevProps) {
+        if (prevProps.cover !== this.props.cover)
+            this.revokeObjectUrls()
+    }
+
+    componentWillUnmount() {
+        this.mounted = false
+        this.revokeObjectUrls()
+    }
+
+    revokeObjectUrls = () => {
+        this.objectUrls.forEach(url => URL.revokeObjectURL(url))
+        this.objectUrls.clear()
+    }
+
+    withRefreshKey = url => {
+        const { refreshKey } = this.props
+        const isRaindropAsset = url && /(?:^|\/\/)(?:[^/]+\.)?(?:rdl\.ink|up\.raindrop\.io)(?:\/|$)/i.test(url)
+        if (!url || !refreshKey || url.startsWith('data:') || !isRaindropAsset) return url
+        return `${url}${url.includes('?') ? '&' : '?'}cover_refresh=${encodeURIComponent(refreshKey)}`
+    }
+
     onImageLoadStart = ()=>
         this.setState({ loaded: false })
 
@@ -57,6 +86,10 @@ export default class BookmarkItemCover extends React.PureComponent {
         const { cover } = this.props
         const img = e.target
         if (!img) return
+
+        // A <picture><source> can keep selecting a failed optimized URL even
+        // after img.src changes. Clear it before trying the original/proxies.
+        img.parentElement?.querySelector('source')?.removeAttribute('srcset')
 
         // Older uploaded covers may resolve to the authenticated Raindrop file API.
         if (cover && !img.dataset.triedRaindropFile) {
@@ -78,12 +111,16 @@ export default class BookmarkItemCover extends React.PureComponent {
                     })
                     .then(response => response.ok ? response.blob() : null)
                     .then(blob => {
-                        if (blob) img.src = URL.createObjectURL(blob)
-                        else img.src = transformed.fallbackUrl || transformed.url
+                        if (blob && this.mounted) {
+                            const url = URL.createObjectURL(blob)
+                            this.objectUrls.add(url)
+                            img.src = url
+                        }
+                        else if (!blob) img.src = this.withRefreshKey(transformed.fallbackUrl || transformed.url)
                     })
-                    .catch(() => { img.src = transformed.fallbackUrl || transformed.url })
+                    .catch(() => { if (this.mounted) img.src = this.withRefreshKey(transformed.fallbackUrl || transformed.url) })
                 } else {
-                    img.src = transformed.fallbackUrl || transformed.url
+                    img.src = this.withRefreshKey(transformed.fallbackUrl || transformed.url)
                 }
                 return
             }
@@ -96,7 +133,7 @@ export default class BookmarkItemCover extends React.PureComponent {
             const match = cover.match(/https?:\/\/[^\s<>"]+/i)
             if (match) directUrl = match[0]
             const transformed = transformImageUrl(directUrl, true)
-            img.src = transformed ? transformed.url : directUrl
+            img.src = this.withRefreshKey(transformed ? transformed.url : directUrl)
             return
         }
 
@@ -104,7 +141,15 @@ export default class BookmarkItemCover extends React.PureComponent {
         if (cover && cover.startsWith('http') && !img.dataset.triedProxy) {
             img.dataset.triedProxy = 'true'
             const clean = cover.match(/https?:\/\/[^\s<>"]+/i)?.[0] || cover
-            img.src = `https://images.weserv.nl/?url=${encodeURIComponent(clean)}`
+            img.src = this.withRefreshKey(`https://images.weserv.nl/?url=${encodeURIComponent(clean)}`)
+            return
+        }
+
+        // Alternate public edge for sources the first proxy cannot fetch.
+        if (cover && cover.startsWith('http') && !img.dataset.triedWsrv) {
+            img.dataset.triedWsrv = 'true'
+            const clean = cover.match(/https?:\/\/[^\s<>\"]+/i)?.[0] || cover
+            img.src = this.withRefreshKey(`https://wsrv.nl/?url=${encodeURIComponent(clean)}`)
             return
         }
 
@@ -114,7 +159,7 @@ export default class BookmarkItemCover extends React.PureComponent {
     }
 
     renderImage = ()=>{
-        const { cover, view, link, domain, coverSize, indicator, ...etc } = this.props
+        const { cover, view, link, domain, coverSize, indicator, refreshKey, ...etc } = this.props
         let { width, height, ar } = size(view, coverSize) //use height only for img element
         let uri
 
@@ -132,19 +177,19 @@ export default class BookmarkItemCover extends React.PureComponent {
                     const match = cover.match(/https?:\/\/[^\s<>"]+/i)
                     if (match) cleanCover = match[0]
                     const transformed = transformImageUrl(cleanCover, true)
-                    // Use the public legacy upload URL as the thumbnail source. The private
-                    // API file endpoint cannot be rendered by the unauthenticated image proxy.
+                    // Keep the public upload URL as the render source so rdl.ink can make a
+                    // small cover thumbnail. The private API file endpoint is not public.
                     const finalCover = transformed?.source === 'Raindrop'
                         ? (transformed.fallbackUrl || transformed.url)
                         : (transformed ? transformed.url : cleanCover)
                     // For data: URLs or CDN/social URLs, skip the rdl.ink proxy to avoid double-proxying
                     const isCdnUrl = (
                         finalCover.startsWith('data:') ||
+                        /encrypted-tbn\d*\.gstatic\.com/i.test(finalCover) ||
                         finalCover.includes('images.weserv.nl') ||
                         finalCover.includes('drive.google.com/thumbnail') ||
                         finalCover.includes('drive.usercontent.google.com') ||
                         finalCover.includes('googleusercontent.com') ||
-                        /gstatic\.com/i.test(finalCover) ||
                         /tse\d*\.explicit\.bing\.net/i.test(finalCover) ||
                         /cdn-men\.aznude\.com/i.test(finalCover) ||
                         /pbs\.twimg\.com|twimg\.com/i.test(finalCover) ||
@@ -183,11 +228,11 @@ export default class BookmarkItemCover extends React.PureComponent {
         // These fail when double-proxied through rdl.ink.
         const isDirectUri = uri && (
             uri.startsWith('data:') ||
+            /encrypted-tbn\d*\.gstatic\.com/i.test(uri) ||
             uri.includes('images.weserv.nl') ||
             uri.includes('drive.google.com/thumbnail') ||
             uri.includes('drive.usercontent.google.com') ||
             uri.includes('googleusercontent.com') ||
-            /gstatic\.com/i.test(uri) ||
             /tse\d*\.explicit\.bing\.net/i.test(uri) ||
             /cdn-men\.aznude\.com/i.test(uri) ||
             /pbs\.twimg\.com|twimg\.com/i.test(uri) ||
@@ -200,8 +245,10 @@ export default class BookmarkItemCover extends React.PureComponent {
             /mangadex\.org|webtoons\.com/i.test(uri) ||
             /imgbb\.com|postimg\.cc|ibb\.co/i.test(uri)
         )
-        const srcUrl = isDirectUri ? uri : (uri && `${uri}?mode=${mode}&fill=solid&width=${width||''}&ar=${ar||''}&dpr=${dpr[view]||dpr.default}`)
-        const srcSetUrl = isDirectUri ? srcUrl : (uri && `${uri}?mode=${mode}&fill=solid&format=webp&width=${width||''}&ar=${ar||''}&dpr=${dpr[view]||dpr.default}`)
+        const srcUrl = this.withRefreshKey(isDirectUri ? uri : (uri && `${uri}?mode=${mode}&fill=solid&width=${width||''}&ar=${ar||''}&dpr=${dpr[view]||dpr.default}`))
+        const srcSetUrl = isDirectUri
+            ? (uri ? this.withRefreshKey(uri) : undefined)
+            : this.withRefreshKey(uri && `${uri}?mode=${mode}&fill=solid&format=webp&width=${width||''}&ar=${ar||''}&dpr=${dpr[view]||dpr.default}`)
 
         return (
             <>
@@ -219,6 +266,8 @@ export default class BookmarkItemCover extends React.PureComponent {
                     referrerPolicy='no-referrer'
                     {...etc}
                     src={srcUrl}
+                    loading='eager'
+                    fetchpriority='high'
                     decoding='async'
                     //type='image/jpeg'
                     onLoadStart={indicator ? this.onImageLoadStart : undefined}

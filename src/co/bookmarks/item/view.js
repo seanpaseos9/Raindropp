@@ -18,7 +18,7 @@ import { extractImageUrls } from '~co/bookmarks/edit/form/carousel/helper'
 
 export default function BookmarkItemView(props) {
     const { innerRef, isDragging } = props
-    const { _id, link, title, excerpt, highlight, cover, domain, tags, note, highlights, reminder, view, access, spaceId, rating = 0, read = false, lastChapter = '' } = props
+    const { _id, link, title, excerpt, highlight, cover, domain, tags, note, highlights, reminder, view, access, spaceId, rating = 0, read = false, lastChapter = '', lastUpdate } = props
     const { active, selected, selectModeEnabled, selectDisabled, important, broken, coverSize } = props
     const { onClick, onDoubleClick, onSelectClick, onContextMenu, onKeyUp, onToggleRead, onUpdateChapter, onRestartChapter } = props
 
@@ -49,7 +49,8 @@ export default function BookmarkItemView(props) {
                     domain={domain}
                     link={link}
                     view={view}
-                    coverSize={coverSize} />
+                    coverSize={coverSize}
+                    refreshKey={lastUpdate} />
 
                 <div className={s.about}>
                     {/* Text */}

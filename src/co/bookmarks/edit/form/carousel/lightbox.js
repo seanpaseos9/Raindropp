@@ -2,22 +2,120 @@ import React, { useState, useEffect, useCallback, useRef } from 'react'
 import ReactDOM from 'react-dom'
 import s from './lightbox.module.styl'
 import StarRating from './rating'
-import { handleImageLoadError } from './helper'
+import { formatImageNoteEntry, handleImageLoadError } from './helper'
 
-export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpdateRating, onUpdateCaption, onDeleteImage }) {
+export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpdateRating, onUpdateCaption, onDeleteImage, onReplaceImage }) {
     const [index, setIndex] = useState(initialIndex)
     const [zoom, setZoom] = useState(1)
     const [offset, setOffset] = useState({ x: 0, y: 0 })
     const [isDragging, setIsDragging] = useState(false)
     const [isEditingCaption, setIsEditingCaption] = useState(false)
     const [editCaptionValue, setEditCaptionValue] = useState('')
+    const [isCropping, setIsCropping] = useState(false)
+    const [cropAspect, setCropAspect] = useState(1)
+    const [cropZoom, setCropZoom] = useState(1)
+    const [cropOffset, setCropOffset] = useState({ x: 0, y: 0 })
+    const [cropError, setCropError] = useState('')
+    const [savedCrop, setSavedCrop] = useState(null)
 
     const dragStartRef = useRef({ x: 0, y: 0 })
     const touchStartRef = useRef({ x: 0, y: 0, time: 0 })
     const pinchDistanceRef = useRef(null)
+    const imageFrameRef = useRef(null)
+    const imageRef = useRef(null)
+    const cropStartRef = useRef(null)
 
     const total = images.length
     const current = images[index] || {}
+    const cropFrameWidth = typeof window === 'undefined'
+        ? 640
+        : Math.min(window.innerWidth * 0.88, window.innerHeight * 0.68 * cropAspect, 960)
+
+    useEffect(() => {
+        setIsCropping(false)
+        setCropZoom(1)
+        setCropOffset({ x: 0, y: 0 })
+        setCropError('')
+    }, [index])
+
+    const cropPointerDown = (e) => {
+        if (!isCropping || !imageFrameRef.current || e.target.closest('button')) return
+        e.preventDefault()
+        e.stopPropagation()
+        cropStartRef.current = { x: e.clientX, y: e.clientY, offset: cropOffset }
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+    }
+
+    const cropPointerMove = (e) => {
+        if (!isCropping || !cropStartRef.current || !imageFrameRef.current || !imageRef.current) return
+        const frame = imageFrameRef.current.getBoundingClientRect()
+        const source = imageRef.current
+        const coverScale = Math.max(frame.width / source.naturalWidth, frame.height / source.naturalHeight)
+        const maxX = Math.max(0, (source.naturalWidth * coverScale * cropZoom - frame.width) / 2)
+        const maxY = Math.max(0, (source.naturalHeight * coverScale * cropZoom - frame.height) / 2)
+        const start = cropStartRef.current
+        setCropOffset({
+            x: Math.max(-maxX, Math.min(maxX, start.offset.x + e.clientX - start.x)),
+            y: Math.max(-maxY, Math.min(maxY, start.offset.y + e.clientY - start.y))
+        })
+    }
+
+    const cropPointerUp = (e) => {
+        if (cropStartRef.current) e.stopPropagation()
+        cropStartRef.current = null
+    }
+
+    const saveCrop = async () => {
+        const image = imageRef.current
+        const frame = imageFrameRef.current
+        if (!image || !frame || !image.naturalWidth) {
+            setCropError('Wait for the photo to finish loading, then try again.')
+            return
+        }
+        try {
+            const sourceImage = new Image()
+            sourceImage.crossOrigin = 'anonymous'
+            await new Promise((resolve, reject) => {
+                sourceImage.onload = resolve
+                sourceImage.onerror = reject
+                sourceImage.src = image.currentSrc || image.src
+            })
+            const canvas = document.createElement('canvas')
+            const coverScale = Math.max(frame.clientWidth / sourceImage.naturalWidth, frame.clientHeight / sourceImage.naturalHeight)
+            const visibleWidth = frame.clientWidth / (coverScale * cropZoom)
+            const visibleHeight = frame.clientHeight / (coverScale * cropZoom)
+            const sourceX = Math.max(0, Math.min(sourceImage.naturalWidth - visibleWidth, (sourceImage.naturalWidth - visibleWidth) / 2 - cropOffset.x / (coverScale * cropZoom)))
+            const sourceY = Math.max(0, Math.min(sourceImage.naturalHeight - visibleHeight, (sourceImage.naturalHeight - visibleHeight) / 2 - cropOffset.y / (coverScale * cropZoom)))
+            // Upscale small crops for cleaner display while avoiding extreme canvas sizes.
+            const outputScale = Math.min(2, 2400 / Math.max(visibleWidth, visibleHeight))
+            canvas.width = Math.max(1, Math.round(visibleWidth * outputScale))
+            canvas.height = Math.max(1, Math.round(visibleHeight * outputScale))
+            const context = canvas.getContext('2d')
+            context.imageSmoothingQuality = 'high'
+            context.drawImage(sourceImage, sourceX, sourceY, visibleWidth, visibleHeight, 0, 0, canvas.width, canvas.height)
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.92)
+            if (!onReplaceImage) throw new Error('Image saving is unavailable.')
+            const oldUrl = current.originalUrl || current.url
+            onReplaceImage(current, dataUrl)
+            setSavedCrop({ oldUrl, newUrl: dataUrl, image: current })
+            setIsCropping(false)
+            setCropError('')
+        } catch (error) {
+            setCropError('This image could not be cropped. The source may block image editing.')
+        }
+    }
+
+    const undoCrop = (e) => {
+        e.stopPropagation()
+        if (!savedCrop || !onReplaceImage) return
+        onReplaceImage({
+            ...savedCrop.image,
+            originalUrl: savedCrop.newUrl,
+            url: savedCrop.newUrl,
+            rawMatch: savedCrop.image.rawMatch ? formatImageNoteEntry(savedCrop.newUrl, savedCrop.image.caption || savedCrop.image.title || '', savedCrop.image.rating || 0) : ''
+        }, savedCrop.oldUrl)
+        setSavedCrop(null)
+    }
 
     // Reset zoom and caption editing when switching images
     useEffect(() => {
@@ -81,6 +179,7 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
 
     // Touch events for mobile pinch-to-zoom and swiping left/right
     const onTouchStart = (e) => {
+        if (isCropping) return
         if (e.touches.length === 2) {
             // Prevent whole-page zooming on mobile
             if (e.cancelable) e.preventDefault()
@@ -108,6 +207,7 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
     }
 
     const onTouchMove = (e) => {
+        if (isCropping) return
         // Pinch-to-zoom scaling
         if (e.touches.length === 2 && pinchDistanceRef.current) {
             if (e.cancelable) e.preventDefault()
@@ -131,6 +231,7 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
     }
 
     const onTouchEnd = (e) => {
+        if (isCropping) return
         if (pinchDistanceRef.current) {
             pinchDistanceRef.current = null
             if (zoom <= 1) setOffset({ x: 0, y: 0 })
@@ -263,6 +364,10 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
                 </div>
 
                 <div className={s.actions}>
+                    {onReplaceImage && !isCropping && (
+                        <button type='button' className={s.toolButton} onClick={(e) => { e.stopPropagation(); setZoom(1); setOffset({ x: 0, y: 0 }); setCropZoom(1); setCropOffset({ x: 0, y: 0 }); setCropAspect(1); setCropError(''); setIsCropping(true) }} title='Crop this photo'>✂️ Crop</button>
+                    )}
+                    {savedCrop && <button type='button' className={s.toolButton} onClick={undoCrop} title='Restore the photo from before the crop'>↶ Undo</button>}
                     {onDeleteImage && (
                         <button
                             type='button'
@@ -317,22 +422,46 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
                     </button>
                 )}
 
-                <div 
-                    className={s.stage}
-                    onMouseDown={onMouseDown}
-                    onDoubleClick={onDoubleClick}>
-                    <img
-                        key={current.url}
-                        src={current.url}
-                        alt={current.caption || current.title || 'Note Image'}
-                        className={s.image}
-                        referrerPolicy='no-referrer'
-                        style={{
-                            transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${zoom})`,
-                            cursor: zoom > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in'
-                        }}
-                        onError={(e) => handleImageLoadError(e, current)}
-                    />
+                <div className={s.stage} onMouseDown={!isCropping ? onMouseDown : undefined} onDoubleClick={!isCropping ? onDoubleClick : undefined}>
+                    {isCropping ? (
+                        <div
+                            className={s.cropViewport}
+                            ref={imageFrameRef}
+                            style={{ aspectRatio: cropAspect, width: cropFrameWidth }}
+                            onClick={e => e.stopPropagation()}
+                            onPointerDown={cropPointerDown}
+                            onPointerMove={cropPointerMove}
+                            onPointerUp={cropPointerUp}
+                            onPointerCancel={cropPointerUp}>
+                            <img
+                                key={current.url}
+                                src={current.url}
+                                alt={current.caption || current.title || 'Photo crop preview'}
+                                className={s.cropImage}
+                                ref={imageRef}
+                                referrerPolicy='no-referrer'
+                                style={{ transform: `translate3d(${cropOffset.x}px, ${cropOffset.y}px, 0) scale(${cropZoom})` }}
+                                onError={(e) => handleImageLoadError(e, current)}
+                            />
+                            <div className={s.cropGuides} aria-hidden='true'><span /><span /></div>
+                        </div>
+                    ) : (
+                        <div className={s.imageFrame} ref={imageFrameRef}>
+                            <img
+                                key={current.url}
+                                src={current.url}
+                                alt={current.caption || current.title || 'Note Image'}
+                                className={s.image}
+                                ref={imageRef}
+                                referrerPolicy='no-referrer'
+                                style={{
+                                    transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${zoom})`,
+                                    cursor: zoom > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in'
+                                }}
+                                onError={(e) => handleImageLoadError(e, current)}
+                            />
+                        </div>
+                    )}
                 </div>
 
                 {total > 1 && (
@@ -348,6 +477,21 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
 
             {/* Bottom Controls */}
             <div className={s.bottombar} onClick={e => e.stopPropagation()}>
+                {isCropping ? (
+                    <>
+                        <div className={s.cropOptions}>
+                            <span className={s.cropHint}>Move photo inside the frame</span>
+                            {[['Square', 1], ['4:3', 4 / 3], ['16:9', 16 / 9], ['Original', (imageRef.current?.naturalWidth || 1) / (imageRef.current?.naturalHeight || 1)]].map(([label, ratio]) => (
+                                <button key={label} type='button' className={`${s.toolButton} ${Math.abs(cropAspect - ratio) < 0.01 ? s.cropOptionActive : ''}`} onClick={() => { setCropAspect(ratio); setCropOffset({ x: 0, y: 0 }) }}>{label}</button>
+                            ))}
+                            <label className={s.cropZoomControl}>Zoom <input type='range' min='1' max='4' step='0.05' value={cropZoom} onChange={e => setCropZoom(Number(e.target.value))} /> {Math.round(cropZoom * 100)}%</label>
+                        </div>
+                        {cropError && <span className={s.cropError}>{cropError}</span>}
+                        <button type='button' className={s.toolButton} onClick={saveCrop}>Save crop</button>
+                        <button type='button' className={s.toolButton} onClick={() => { setIsCropping(false); setCropError('') }}>Cancel</button>
+                    </>
+                ) : (
+                <>
                 <button
                     type='button'
                     className={s.toolButton}
@@ -384,6 +528,8 @@ export default function Lightbox({ images = [], initialIndex = 0, onClose, onUpd
                         onChange={(score) => onUpdateRating && onUpdateRating(current, score)}
                     />
                 </div>
+                </>
+                )}
             </div>
         </div>,
         document.body

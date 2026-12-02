@@ -5,7 +5,7 @@ import StarRating from './rating'
 import { formatMultipleImageEntries, handleImageLoadError, truncateTitle } from './helper'
 import getThumbUri from '~data/modules/format/thumb'
 
-export default function NoteImageCarousel({ images = [], onAddImage, onUpdateCaption, onUpdateRating, onDeleteImage }) {
+export default function NoteImageCarousel({ images = [], onAddImage, onUpdateCaption, onUpdateRating, onDeleteImage, onReplaceImage }) {
     const [activeIndex, setActiveIndex] = useState(0)
     const [lightboxIndex, setLightboxIndex] = useState(null)
     const [showAddInput, setShowAddInput] = useState(false)
@@ -45,7 +45,9 @@ export default function NoteImageCarousel({ images = [], onAddImage, onUpdateCap
         return {
             ...item,
             url: `${getThumbUri(originalUrl)}?width=2400&format=webp`,
-            fallbackUrl: originalUrl
+            // Try a public image proxy before the original host, which often
+            // blocks requests from bookmark apps for older uploaded images.
+            fallbackUrl: `https://wsrv.nl/?url=${encodeURIComponent(originalUrl)}`
         }
     })
     const activeImage = carouselImages[activeIndex]
@@ -589,6 +591,7 @@ export default function NoteImageCarousel({ images = [], onAddImage, onUpdateCap
                     onUpdateRating={onUpdateRating}
                     onUpdateCaption={onUpdateCaption}
                     onDeleteImage={onDeleteImage}
+                    onReplaceImage={onReplaceImage}
                 />
             )}
         </div>

@@ -492,6 +492,19 @@ export function formatImageNoteEntry(url, caption = '', rating = 0) {
     return `![${altText}](${trimmedUrl}${ratingAttr})`
 }
 
+/** Replace an image URL in its existing note entry while keeping its caption and rating. */
+export function replaceImageSourceInNote(note = '', image = {}, newUrl = '') {
+    const targetUrl = image.originalUrl || image.url || ''
+    const newEntry = formatImageNoteEntry(newUrl, image.caption || image.title || '', image.rating || 0)
+    if (!newEntry) return note
+    if (image.rawMatch && note.includes(image.rawMatch)) return note.replace(image.rawMatch, newEntry)
+    if (targetUrl && note.includes(targetUrl)) {
+        const regex = new RegExp(`!\\[[^\\]]*\\]\\(${escapeRegex(targetUrl)}[^)]*\\)|${escapeRegex(targetUrl)}`)
+        if (regex.test(note)) return note.replace(regex, newEntry)
+    }
+    return note
+}
+
 /**
  * Formats one or multiple image entries from user input.
  * Supports pasting multiple URLs separated by newlines, commas, or spaces.
@@ -618,6 +631,7 @@ export function handleImageLoadError(e, item = {}, onFailed) {
     // 1. Try fallbackUrl if available and not yet tried
     if (fallback && currentSrc !== fallback && !img.dataset.triedFallback) {
         img.dataset.triedFallback = 'true'
+        if (fallback.includes('wsrv.nl')) img.dataset.triedWsrv = 'true'
         img.src = fallback
         return
     }
@@ -647,6 +661,13 @@ export function handleImageLoadError(e, item = {}, onFailed) {
         if (!img.dataset.triedProxy && original && original.startsWith('http') && !original.includes('images.weserv.nl')) {
             img.dataset.triedProxy = 'true'
             img.src = `https://images.weserv.nl/?url=${encodeURIComponent(original)}`
+            return true
+        }
+        // wsrv.nl runs the same image proxy with a separate public edge. It can
+        // succeed when the legacy images.weserv.nl endpoint is blocked or stale.
+        if (!img.dataset.triedWsrv && original && original.startsWith('http') && !original.includes('wsrv.nl')) {
+            img.dataset.triedWsrv = 'true'
+            img.src = `https://wsrv.nl/?url=${encodeURIComponent(original)}`
             return true
         }
         if (onFailed) onFailed()

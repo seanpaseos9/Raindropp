@@ -9,28 +9,35 @@ import Button from '~co/common/button'
 import { Confirm } from '~co/overlay/dialog'
 
 import NoteImageCarousel from './carousel'
+import { combineCollageSources, splitCollageSources } from './collageSources'
 import { 
     extractImageUrls, 
     formatMultipleImageEntries, 
     updateImageCaptionInNote, 
     updateImageRatingInNote,
-    removeImageFromNote
+    removeImageFromNote,
+    replaceImageSourceInNote
 } from './carousel/helper'
 
 export default function BookmarkEditFormNote({ autoFocus, item = {}, onCommit, onChange, onSave }) {    
     const [editingRaw, setEditingRaw] = useState(autoFocus === 'note')
     const note = item.note || ''
+    const { mainNote, collageNote: storedCollageNote } = useMemo(() => splitCollageSources(note), [note])
+    const [collageNote, setCollageNote] = useState(storedCollageNote)
 
     // Always keep a ref to the latest note to avoid stale closures during rapid or sequential additions
-    const noteRef = useRef(note)
+    const noteRef = useRef(mainNote)
+    const collageNoteRef = useRef(storedCollageNote)
     useEffect(() => {
-        noteRef.current = note
-    }, [note])
+        noteRef.current = mainNote
+        collageNoteRef.current = storedCollageNote
+        setCollageNote(storedCollageNote)
+    }, [mainNote, storedCollageNote])
 
     // Parse image links, titles, captions, and ratings from note and attached bookmark item
     const { hasImages, images, cleanText } = useMemo(() => {
-        return extractImageUrls(note || '', item)
-    }, [note, item])
+        return extractImageUrls(mainNote || '', item)
+    }, [mainNote, item])
 
     // Auto-collapse to carousel view whenever images appear (e.g. right after upload)
     useEffect(() => {
@@ -40,7 +47,7 @@ export default function BookmarkEditFormNote({ autoFocus, item = {}, onCommit, o
     const onChangeField = useCallback(e => {
         const val = e.target.value
         noteRef.current = val
-        onChange({ [e.target.getAttribute('name')]: val })
+        onChange({ note: combineCollageSources(val, collageNoteRef.current) })
     }, [onChange])
 
     const onMarkdownClick = useCallback(e => {
@@ -64,7 +71,7 @@ export default function BookmarkEditFormNote({ autoFocus, item = {}, onCommit, o
     // Save and commit note changes immediately to Redux & storage/API
     const saveNote = useCallback((newNote) => {
         noteRef.current = newNote
-        onChange({ note: newNote })
+        onChange({ note: combineCollageSources(newNote, collageNoteRef.current) })
         if (onSave) onSave()
         if (onCommit) onCommit()
     }, [onChange, onSave, onCommit])
@@ -94,6 +101,32 @@ export default function BookmarkEditFormNote({ autoFocus, item = {}, onCommit, o
         saveNote(newNote)
     }, [saveNote])
 
+    // Replace the source image in place so a crop stays in the same carousel position.
+    const onReplaceImage = useCallback((image, newUrl) => {
+        const currentNote = noteRef.current || ''
+        let newNote = replaceImageSourceInNote(currentNote, image, newUrl)
+        const targetUrl = image.originalUrl || image.url || ''
+        let updatedMedia = Array.isArray(item.media) ? item.media.map(media => {
+            const link = typeof media === 'string' ? media : media?.link
+            if (link !== targetUrl) return media
+            return typeof media === 'string' ? newUrl : { ...media, link: newUrl }
+        }) : item.media
+        const mediaChanged = Array.isArray(item.media) && updatedMedia.some((media, i) => media !== item.media[i])
+
+        if (image.source === 'Cover' && (!newNote || newNote === currentNote) && !mediaChanged) {
+            onChange({ cover: newUrl })
+        } else if (newNote === currentNote && !mediaChanged) {
+            newNote = currentNote.trim() ? `${currentNote.trim()}\n${formatMultipleImageEntries(newUrl, image.caption || image.title || '', image.rating || 0)[0]}` : formatMultipleImageEntries(newUrl, image.caption || image.title || '', image.rating || 0)[0]
+            saveNote(newNote)
+            return
+        } else {
+            noteRef.current = newNote
+            onChange({ note: combineCollageSources(newNote, collageNoteRef.current), ...(mediaChanged ? { media: updatedMedia } : {}) })
+        }
+        if (onSave) onSave()
+        if (onCommit) onCommit()
+    }, [item, onChange, onSave, onCommit, saveNote])
+
     // Permanently remove an image attachment from note and media
     const onDeleteImage = useCallback((image) => {
         const currentNote = noteRef.current || ''
@@ -107,7 +140,7 @@ export default function BookmarkEditFormNote({ autoFocus, item = {}, onCommit, o
             })
         }
         noteRef.current = newNote
-        onChange({ note: newNote, media: updatedMedia })
+        onChange({ note: combineCollageSources(newNote, collageNoteRef.current), media: updatedMedia })
         if (onSave) onSave()
         if (onCommit) onCommit()
     }, [item, onChange, onSave, onCommit])
@@ -144,6 +177,18 @@ export default function BookmarkEditFormNote({ autoFocus, item = {}, onCommit, o
             onAddImage(url, caption)
         }
     }, [onAddImage])
+
+    const onCollageNoteChange = useCallback((e) => {
+        const value = e.target.value
+        collageNoteRef.current = value
+        setCollageNote(value)
+        onChange({ note: combineCollageSources(noteRef.current, value) })
+    }, [onChange])
+
+    const onCollageNoteBlur = useCallback(() => {
+        if (onSave) onSave()
+        if (onCommit) onCommit()
+    }, [onSave, onCommit])
 
     return (
         <>
@@ -197,7 +242,8 @@ export default function BookmarkEditFormNote({ autoFocus, item = {}, onCommit, o
                         onAddImage={onAddImage}
                         onUpdateCaption={onUpdateCaption}
                         onUpdateRating={onUpdateRating}
-                        onDeleteImage={onDeleteImage} />
+                        onDeleteImage={onDeleteImage}
+                        onReplaceImage={onReplaceImage} />
                 )}
 
                 {/* Note text field or preview */}
@@ -224,7 +270,7 @@ export default function BookmarkEditFormNote({ autoFocus, item = {}, onCommit, o
                         type='text'
                         autoFocus={autoFocus === 'note' || editingRaw}
                         name='note'
-                        value={note}
+                        value={mainNote}
                         autoSize={true}
                         multiline={true}
                         minRows={3}
@@ -241,6 +287,19 @@ export default function BookmarkEditFormNote({ autoFocus, item = {}, onCommit, o
                         </Button>
                     </Text>
                 )}
+
+                <div className={s.collageNoteSection}>
+                    <label htmlFor='bookmark-collage-image-links'>Collage images</label>
+                    <p>Keep image links here for collage covers. Add one image URL per line.</p>
+                    <textarea
+                        id='bookmark-collage-image-links'
+                        value={collageNote}
+                        rows={3}
+                        placeholder='https://example.com/image-one.jpg&#10;https://example.com/image-two.jpg'
+                        onChange={onCollageNoteChange}
+                        onBlur={onCollageNoteBlur}
+                    />
+                </div>
             </div>
         </>
     )

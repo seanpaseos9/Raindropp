@@ -19,6 +19,39 @@
     box-sizing: border-box
 }
 
+.collageNoteSection {
+    display: grid
+    gap: 5px
+    margin-top: 4px
+
+    label {
+        color: var(--primary-text-color)
+        font-size: 12px
+        font-weight: 600
+    }
+
+    p {
+        margin: 0
+        color: var(--secondary-text-color)
+        font-size: 11px
+    }
+
+    textarea {
+        box-sizing: border-box
+        width: 100%
+        min-height: 72px
+        resize: vertical
+        padding: 8px
+        border: 1px solid var(--shadow-color)
+        border-radius: var(--border-radius-small, 6px)
+        color: var(--primary-text-color)
+        background: var(--background-color)
+        font: inherit
+        font-size: 12px
+        line-height: 1.45
+    }
+}
+
 .topBar {
     display: flex
     align-items: center
