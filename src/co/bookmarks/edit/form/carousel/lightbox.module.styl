@@ -14,6 +14,10 @@
     animation: fadeIn 0.18s ease-out
 }
 
+.cropping {
+    touch-action: auto
+}
+
 @keyframes fadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -173,6 +177,14 @@
     min-height: 0
 }
 
+.cropBody {
+    align-items: stretch
+
+    .navPrev, .navNext {
+        display: none
+    }
+}
+
 .stage {
     width: 100%
     height: 100%
@@ -186,6 +198,12 @@
     &:active {
         cursor: grabbing
     }
+}
+
+.cropStage {
+    align-items: stretch
+    justify-content: flex-start
+    cursor: default
 }
 
 .imageFrame {
@@ -211,37 +229,88 @@
 
 .cropViewport {
     position: relative
-    flex: 0 0 auto
-    width: 88vw
-    max-width: 960px
-    max-height: 58vh
-    max-height: 58dvh
-    aspect-ratio: 1
-    overflow: hidden
+    width: 100%
+    height: 100%
+    min-height: 0
+    overflow: auto
+    display: flex
+    align-items: flex-start
+    justify-content: center
+    padding: 12px 0
     box-sizing: border-box
-    background: #111
-    border: 1px solid rgba(255, 255, 255, 0.75)
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.24)
-    touch-action: none
-    cursor: grab
+    -webkit-overflow-scrolling: touch
+    overscroll-behavior: contain
+    touch-action: pan-x pan-y
+    cursor: default
+}
 
-    &:active {
-        cursor: grabbing
-    }
+.cropCanvas {
+    position: relative
+    flex: 0 0 auto
+    margin: 0 auto
+    max-width: 88vw
+    background: #111
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.24)
 }
 
 .cropImage {
     position: absolute
-    left: 50%
-    top: 50%
+    inset: 0
     display: block
-    max-width: none
-    max-height: none
+    width: 100%
+    height: 100%
     object-fit: fill
     pointer-events: none
     user-select: none
     transform-origin: center
     image-rendering: auto
+}
+
+.cropSelection {
+    position: absolute
+    z-index: 2
+    border: 2px solid #fff
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.58)
+    box-sizing: border-box
+    cursor: move
+    touch-action: none
+    user-select: none
+}
+
+.cropHandle {
+    position: absolute
+    z-index: 3
+    width: 18px
+    height: 18px
+    border-radius: 50%
+    background: #fff
+    border: 2px solid var(--accent-color, #2684ff)
+    box-sizing: border-box
+    touch-action: none
+
+    &[data-resize='nw'] {
+        left: -9px
+        top: -9px
+        cursor: nwse-resize
+    }
+
+    &[data-resize='ne'] {
+        right: -9px
+        top: -9px
+        cursor: nesw-resize
+    }
+
+    &[data-resize='sw'] {
+        left: -9px
+        bottom: -9px
+        cursor: nesw-resize
+    }
+
+    &[data-resize='se'] {
+        right: -9px
+        bottom: -9px
+        cursor: nwse-resize
+    }
 }
 
 .cropGuides {
@@ -278,18 +347,6 @@
 .cropOptionActive {
     background: var(--accent-color)
     color: #fff
-}
-
-.cropZoomControl {
-    display: inline-flex
-    align-items: center
-    gap: 8px
-    font-size: 13px
-
-    input {
-        width: min(30vw, 180px)
-        accent-color: var(--accent-color)
-    }
 }
 
 .cropHint, .cropError {
